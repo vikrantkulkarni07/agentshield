@@ -1,0 +1,39 @@
+# If Render gives a service a different URL (name already taken), update
+# CORS_ORIGINS and VITE_API_BASE_URL to match, then redeploy both.
+services:
+  - type: web
+    name: agentshield-bytenova-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      # Free plan has no persistent disk: audit logs reset on restart.
+      - key: AGENTSHIELD_DB_PATH
+        value: ./agentshield.db
+      - key: CORS_ORIGINS
+        value: https://agentshield-bytenova.onrender.com
+
+  - type: web
+    name: agentshield-bytenova
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: VITE_API_BASE_URL
+        value: https://agentshield-bytenova-api.onrender.com
